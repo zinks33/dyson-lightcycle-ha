@@ -35,7 +35,7 @@ async def async_setup_entry(
 class DysonLightcycleSwitch(DysonLightcycleEntity, SwitchEntity):
     """One of the lamp's latching mode buttons."""
 
-    # A setting of the lamp: keeps it out of automatic dashboards.
+    # A setting of the lamp, listed under Configuration on its device page.
     _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(

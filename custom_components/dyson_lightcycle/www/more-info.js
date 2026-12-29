@@ -9,6 +9,12 @@ const STYLE = `
     flex-direction: column;
     flex: 1;
   }
+  more-info-content {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
   .toggles {
     box-sizing: border-box;
     width: 100%;
@@ -100,25 +106,22 @@ class DysonLightcycleMoreInfo extends HTMLElement {
     const root = this.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = STYLE;
-    this._light = document.createElement("more-info-light");
+    // Home Assistant's own content element loads and shows the light controls.
+    this._light = document.createElement("more-info-content");
     this._toggles = document.createElement("div");
     this._toggles.className = "toggles";
     root.append(style, this._light, this._toggles);
   }
 
-  connectedCallback() {
-    // Home Assistant only loads its light controls when it opens them itself.
-    if (!customElements.get("more-info-light")) {
-      window
-        .loadCardHelpers?.()
-        .then((helpers) => helpers.importMoreInfoControl("light"))
-        .catch((err) => console.error("Dyson Lightcycle: light controls", err));
-    }
-  }
-
   _set(name, value) {
     this._props[name] = value;
-    this._light[name] = value;
+    if (name === "stateObj" && value) {
+      // Without this attribute it shows the normal controls, not this element.
+      const { custom_ui_more_info: _, ...attributes } = value.attributes;
+      this._light.stateObj = { ...value, attributes };
+    } else {
+      this._light[name] = value;
+    }
     if (name === "hass" || name === "stateObj") this._update();
   }
 

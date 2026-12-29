@@ -107,6 +107,10 @@ devices and metal. The lamp reconnects by itself.
 **The lamp's controls are blank after an update.** Refresh the page, or close and
 reopen the Home Assistant app.
 
+**The switches show up as favourites on the Overview page.** Home Assistant adds
+what you use most. Open each switch's settings and turn off **Visible**. The
+switches stay in the lamp's controls.
+
 **Dyson is rate limiting sign-in.** Wait before you try again. More attempts can
 make the wait longer.
 
