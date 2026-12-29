@@ -69,6 +69,28 @@ class LampSession:
         # commands raise LampConnectionError when not connected or not delivered
 ```
 
+`lib/cloud.py` (aiohttp, no Home Assistant imports)
+
+```python
+@dataclass(frozen=True)
+class LoginResult:  token: str; account_id: str       # repr hides the token
+@dataclass(frozen=True)
+class CloudDevice:  serial: str; name: str; is_bluetooth_light: bool
+
+class DysonCloud:
+    def __init__(self, session: aiohttp.ClientSession, country: str) -> None: ...
+    async def begin_login(self, email: str) -> str: ...          # challenge id; emails a code
+    async def complete_login(self, email: str, password: str,
+                             challenge_id: str, code: str) -> LoginResult: ...
+    async def get_devices(self, token: str) -> list[CloudDevice]: ...
+    async def fetch_ltk(self, serial: str, token: str) -> str: ...   # 32 lower-case hex
+def normalize_serial(serial: str) -> str: ...   # compares cloud and advertised serials
+```
+
+Errors, in `lib/errors.py`: `CloudError(Exception)`, and its subclasses
+`CloudAuthError` (email, password or code rejected), `CloudRateLimitError`
+(`retry_after: int | None`, seconds) and `CloudDeviceNotFoundError` (lamp not
+registered to the account). Every other failure is a plain `CloudError`.
 `tests/mock_lamp.py`: `MockLamp(LampTransport)`, a simulated lamp that speaks the
 real wire protocol, plus `DEMO_LTK` and `DEMO_ACCOUNT_ID`. Both test suites use it.
 
@@ -78,6 +100,10 @@ real wire protocol, plus `DEMO_LTK` and `DEMO_ACCOUNT_ID`. Both test suites use 
 
 - Connections are persistent: one per lamp.
 - Lamp keys are secrets: never logged, never in diagnostics, tests or git.
+- Dyson sign-in happens only while adding or changing a lamp. The email,
+  password, code and token are never stored or logged. Keys for the account's
+  other lamps stay in memory for an hour so they can be added without another
+  sign-in.
 - CCCD: never write the notify descriptor (0x2902) by hand. `bleak-esphome`
   already writes it inside `start_notify`, BlueZ forbids it, and bleak 3.0.2
   raises `ValueError`. Older projects describe a manual write; it is obsolete.
