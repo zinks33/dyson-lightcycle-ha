@@ -9,7 +9,7 @@
         }
       },
       "menu": {
-        "title": "Connect to {name}",
+        "title": "Connect your lamp",
         "description": "Choose how to get the lamp key for {name} ({address}). Signing in to Dyson fetches the key for this lamp automatically; you can also enter the key yourself.\n\nOnly one app or bridge can be connected to the lamp at a time.",
         "menu_options": {
           "dyson_sign_in": "Sign in to Dyson",

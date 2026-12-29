@@ -299,18 +299,12 @@ class DysonLightcycleConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @callback
     def _drop_cloud(self) -> None:
-        """Forget the cloud client and close its private HTTP session."""
+        """Forget the cloud client and release its private HTTP session."""
         session, self._cloud_session = self._cloud_session, None
         self._cloud = None
-        if session is not None and not session.closed:
-            self.hass.async_create_task(
-                self._async_close_session(session), f"{DOMAIN} close cloud session"
-            )
-
-    @staticmethod
-    async def _async_close_session(session: aiohttp.ClientSession) -> None:
-        await session.close()
-        session.detach()
+        if session is not None:
+            # Home Assistant owns the connector, so detach instead of closing.
+            session.detach()
 
     @callback
     def _clear_secrets(self) -> None:

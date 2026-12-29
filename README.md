@@ -16,12 +16,12 @@ straight away.
 
 ## Install
 
-With [HACS](https://hacs.xyz):
+Needs Home Assistant 2026.12 or newer.
 
-1. Open **HACS > Custom repositories** and add
-   `https://github.com/zinks33/dyson-lightcycle-ha` as an **Integration**.
-2. Download **Dyson Lightcycle**, then restart Home Assistant.
-
+1. Go to **Settings > Marketplace** and select **Add from link**.
+2. Enter `https://github.com/zinks33/dyson-lightcycle-ha`. Home Assistant asks
+   you to connect GitHub if you haven't already.
+3. Open **Dyson Lightcycle**, select **Install**, then restart Home Assistant.
 By hand: copy `custom_components/dyson_lightcycle` into Home Assistant's
 `/config/custom_components`, then restart.
 
