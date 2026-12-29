@@ -1,0 +1,86 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose a lamp",
+        "description": "Select the Dyson Lightcycle lamp to add. If your lamp is not listed, make sure it is powered on and within range of a Bluetooth adapter or ESPHome Bluetooth proxy.",
+        "data": {
+          "address": "Lamp"
+        }
+      },
+      "confirm": {
+        "title": "Connect to {name}",
+        "description": "Enter the lamp key and account ID for {name} ({address}).\n\nOnly one app or bridge can be connected to the lamp at a time: close the Dyson app and any Lightcycle bridge before continuing. The lamp is reachable through Bluetooth, including ESPHome Bluetooth proxies.\n\nThe key is sent to the lamp to check it, so this can take up to two minutes while the lamp rejects a wrong key.",
+        "data": {
+          "ltk": "Lamp key",
+          "account_id": "Account ID"
+        },
+        "data_description": {
+          "ltk": "32 hexadecimal characters (16 bytes), as stored for the lamp.",
+          "account_id": "The Dyson account UUID that owns the lamp."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reconnect to {name}",
+        "description": "The lamp {name} ({address}) stopped accepting the stored lamp key. Enter the current lamp key and account ID.\n\nOnly one app or bridge can be connected to the lamp at a time: close the Dyson app and any Lightcycle bridge before continuing.",
+        "data": {
+          "ltk": "Lamp key",
+          "account_id": "Account ID"
+        },
+        "data_description": {
+          "ltk": "32 hexadecimal characters (16 bytes).",
+          "account_id": "The Dyson account UUID that owns the lamp."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the lamp keys for {name}",
+        "description": "Update the lamp key or account ID for {name} ({address}). Leave a field empty to keep the current value.\n\nOnly one app or bridge can be connected to the lamp at a time: close the Dyson app and any Lightcycle bridge while this runs.",
+        "data": {
+          "ltk": "New lamp key",
+          "account_id": "New account ID"
+        },
+        "data_description": {
+          "ltk": "32 hexadecimal characters (16 bytes). Leave empty to keep the stored key.",
+          "account_id": "The Dyson account UUID that owns the lamp. Leave empty to keep the stored account ID."
+        }
+      }
+    },
+    "progress": {
+      "connecting": "Connecting to the lamp and checking the key. This can take up to two minutes; a wrong key is only rejected after several attempts."
+    },
+    "error": {
+      "invalid_ltk": "The lamp key must be 32 hexadecimal characters.",
+      "invalid_account": "The account ID must be a UUID, for example 00000000-0000-4000-8000-000000000001.",
+      "invalid_auth": "The lamp rejected the lamp key or account ID.",
+      "cannot_connect": "Could not connect to the lamp. Make sure it is powered on and in range, and that no other app or bridge is connected to it.",
+      "unknown": "Unexpected error while contacting the lamp."
+    },
+    "abort": {
+      "already_configured": "This lamp is already configured.",
+      "already_in_progress": "Another attempt to configure this lamp is already running.",
+      "no_devices_found": "No unconfigured Dyson Lightcycle lamps were found.",
+      "not_supported": "This Bluetooth device is not a Dyson Lightcycle lamp.",
+      "reauth_successful": "Reauthentication was successful.",
+      "reconfigure_successful": "The lamp keys were updated.",
+      "unknown": "Unexpected error."
+    }
+  },
+  "entity": {
+    "switch": {
+      "auto_brightness": {
+        "name": "Auto brightness"
+      },
+      "movement": {
+        "name": "Movement"
+      }
+    }
+  },
+  "exceptions": {
+    "command_failed": {
+      "message": "The lamp did not accept the command: {error}"
+    },
+    "invalid_keys": {
+      "message": "The stored lamp keys are invalid: {error}"
+    }
+  }
+}

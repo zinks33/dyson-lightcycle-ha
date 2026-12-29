@@ -1,0 +1,18 @@
+{
+  "domain": "dyson_lightcycle",
+  "name": "Dyson Lightcycle",
+  "bluetooth": [
+    {
+      "service_uuid": "2dd10010-1c37-452d-8979-d1b4a787d0a4"
+    }
+  ],
+  "codeowners": [],
+  "config_flow": true,
+  "connectivity": ["bluetooth"],
+  "dependencies": ["bluetooth_adapters"],
+  "documentation": "https://www.home-assistant.io/integrations/bluetooth/",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "0.1.0"
+}

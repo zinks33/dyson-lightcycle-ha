@@ -1,0 +1,12 @@
+{
+  "entity": {
+    "switch": {
+      "auto_brightness": {
+        "default": "mdi:brightness-auto"
+      },
+      "movement": {
+        "default": "mdi:motion-sensor"
+      }
+    }
+  }
+}
