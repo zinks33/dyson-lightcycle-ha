@@ -1,0 +1,38 @@
+name: Report a problem
+description: Something isn't working with your lamp
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Include any message you saw. Don't share your Dyson password, emailed code or lamp key.
+    validations:
+      required: true
+  - type: input
+    id: lamp
+    attributes:
+      label: Which lamp do you have?
+      placeholder: Lightcycle Morph desk lamp (CD06)
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Home Assistant and integration versions
+      placeholder: Home Assistant 2026.12.4, Dyson Lightcycle 0.2.1
+    validations:
+      required: true
+  - type: dropdown
+    id: bluetooth
+    attributes:
+      label: How does Home Assistant reach the lamp?
+      options:
+        - Built-in Bluetooth
+        - USB Bluetooth adapter
+        - ESPHome Bluetooth proxy
+        - Not sure
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics or logs
+      description: Settings > Devices & services > Dyson Lightcycle, then the lamp's three-dot menu > Download diagnostics.

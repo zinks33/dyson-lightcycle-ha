@@ -1,54 +1,128 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/zinks33/dyson-lightcycle-ha/main/custom_components/dyson_lightcycle/brand/icon%402x.png" alt="A desk lamp shining warm to cool light" width="160">
+</p>
+
 # Dyson Lightcycle for Home Assistant
 
-Controls Dyson Lightcycle Morph lamps over Bluetooth, through Home Assistant's
-own adapter or an ESPHome Bluetooth proxy. Everything runs locally.
+Control your Dyson Lightcycle Morph lamp from Home Assistant over Bluetooth. You
+sign in to Dyson once to set it up. After that everything stays in your home,
+with no internet needed.
 
-Each lamp gets a light (power, brightness, 2700-6500 K) and two switches: Auto
-brightness and Movement. Changes made with the lamp's own buttons show up
-straight away.
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zinks33&repository=dyson-lightcycle-ha&category=integration)
 
-## Before you start
+## What you get
 
-- Add the lamp to your account in the MyDyson app.
-- Close the MyDyson app. A lamp may accept only one connection at a time.
-- Each lamp keeps one Bluetooth connection open all the time. An ESPHome proxy
-  has 3 by default.
+| Entity | What it does |
+| --- | --- |
+| Light | On and off, brightness, and warm to cool white (2700-6500 K) |
+| Auto brightness switch | The lamp adjusts itself to the light in the room |
+| Movement switch | The lamp's motion setting |
+
+Changes you make with the lamp's own buttons show up in Home Assistant too.
+
+## Supported lamps
+
+| Lamp | Status |
+| --- | --- |
+| Lightcycle Morph desk lamp (CD06) | Works, tested on two lamps |
+| Solarcycle Morph floor lamp (CF06) | Should work, not tested |
+| Other Dyson lights | Not supported |
+
+If you try a lamp that isn't marked as tested, please
+[say how it went](https://github.com/zinks33/dyson-lightcycle-ha/issues).
+
+## What you need
+
+- Home Assistant 2026.12 or newer.
+- A Bluetooth adapter in Home Assistant, within range of the lamp. An ESPHome
+  Bluetooth proxy may also work, but the lamps did not connect through the one
+  tried so far (an ESP32-WROOM-32D).
+- The lamp added to your account in the MyDyson app.
+
+Each lamp uses one Bluetooth connection all the time.
 
 ## Install
 
-Needs Home Assistant 2026.12 or newer.
+1. Select the button above, or go to **Settings > Marketplace**, select **Add
+   from link** and enter `https://github.com/zinks33/dyson-lightcycle-ha`. It
+   won't show up in search until you add it. Home Assistant asks you to connect
+   GitHub if you haven't already.
+2. Open **Dyson Lightcycle** and select **Install**.
+3. Restart Home Assistant if it asks you to.
 
-1. Go to **Settings > Marketplace** and select **Add from link**.
-2. Enter `https://github.com/zinks33/dyson-lightcycle-ha`. Home Assistant asks
-   you to connect GitHub if you haven't already.
-3. Open **Dyson Lightcycle**, select **Install**, then restart Home Assistant.
-By hand: copy `custom_components/dyson_lightcycle` into Home Assistant's
-`/config/custom_components`, then restart.
+To install by hand instead, copy `custom_components/dyson_lightcycle` into
+`/config/custom_components` and restart.
 
-## Add a lamp
+## Add your lamp
 
-1. Go to **Settings > Devices & services**. The lamp appears under Discovered,
+1. Close the MyDyson app. The lamp may accept only one connection at a time.
+2. Go to **Settings > Devices & services**. The lamp appears under Discovered,
    named by its serial number. Select **Add**.
-2. Select **Sign in to Dyson** and enter your email, password and country.
-3. Enter the code Dyson emails you.
-4. Add your other lamps within an hour and they won't need another sign-in.
+3. Select **Sign in to Dyson** and enter your email, password and country.
+4. Enter the code Dyson emails you.
 
-Your email, password and code go only to Dyson and are never saved. Home
-Assistant stores the lamp's key and your account ID, and from then on the lamp
-works without the internet.
+Have more than one lamp? Add the others within an hour and you won't need to
+sign in again.
 
 If you already have the lamp's key and account ID, select **Enter the lamp key
 myself** instead.
-To remove it, delete the lamp in Home Assistant, then delete
-`/config/custom_components/dyson_lightcycle` and restart.
+
+### Your Dyson account
+
+Your email, password and code go only to Dyson and are never saved. Home
+Assistant stores the lamp's key and your account ID, so treat your backups as
+private.
+
+## Example automation
+
+Turn a lamp on at sunset with a warm, dim light. Replace `light.desk_lamp` with
+your lamp's entity ID.
+
+```yaml
+alias: Warm lamp at sunset
+triggers:
+  - trigger: sun
+    event: sunset
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.desk_lamp
+    data:
+      brightness_pct: 40
+      color_temp_kelvin: 2700
+```
+
+## Troubleshooting
+
+**The lamp isn't discovered.** Check that it is plugged in, close the MyDyson
+app, and move it closer to the Bluetooth adapter.
+
+**The lamp keeps becoming unavailable.** This usually means a weak Bluetooth
+signal. Move the lamp or the adapter closer, and keep the adapter away from USB 3
+devices and metal. The lamp reconnects by itself.
+
+**Dyson is rate limiting sign-in.** Wait before you try again. More attempts can
+make the wait longer.
+
+**The lamp rejected the key.** Open the lamp's three-dot menu under **Settings >
+Devices & services > Dyson Lightcycle**, select **Reconfigure** and sign in
+again. A wrong key can take up to two minutes to be reported.
+
+**Something else?** [Open an issue](https://github.com/zinks33/dyson-lightcycle-ha/issues)
+and attach the lamp's diagnostics, from the same three-dot menu. The lamp's key,
+account ID, name and address are removed from that file.
+
+## Remove it
+
+Delete your lamps under **Settings > Devices & services > Dyson Lightcycle**, then
+uninstall **Dyson Lightcycle** in the Marketplace.
 
 ## Develop
 
-- `scripts\deploy.ps1` copies the integration to Home Assistant over SSH, using
-  the `homeassistant` alias. Restart Home Assistant afterwards.
-- `scripts\test.ps1 -Lane dev tests -q` runs the tests against a simulated lamp,
-  in a container on the Raspberry Pi.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) covers the structure and
   [docs/PROTOCOL.md](docs/PROTOCOL.md) the Bluetooth protocol.
+- `scripts/test.ps1 -Lane dev tests -q` runs the tests against a simulated lamp.
+  It needs a Docker host you can reach over SSH.
+- `scripts/deploy.ps1` copies a development version to Home Assistant over SSH.
 
 Not affiliated with or endorsed by Dyson.
