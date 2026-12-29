@@ -229,7 +229,7 @@ async def test_reauth_started_once_on_rejected_key(
     ]
     assert len(flows) == 1
     assert flows[0]["context"]["source"] == "reauth"
-    assert flows[0]["step_id"] == "reauth_confirm"
+    assert flows[0]["step_id"] == "menu"
 
     # More rejected handshakes must not spawn further reauth flows.
     await asyncio.sleep(0.5)

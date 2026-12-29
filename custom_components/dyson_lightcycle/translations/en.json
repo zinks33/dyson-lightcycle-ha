@@ -8,6 +8,56 @@
           "address": "Lamp"
         }
       },
+      "menu": {
+        "title": "Connect to {name}",
+        "description": "Choose how to get the lamp key for {name} ({address}). Signing in to Dyson fetches the key for this lamp automatically; you can also enter the key yourself.\n\nOnly one app or bridge can be connected to the lamp at a time.",
+        "menu_options": {
+          "dyson_sign_in": "Sign in to Dyson",
+          "manual_key": "Enter the lamp key myself"
+        }
+      },
+      "key_rejected": {
+        "title": "The lamp rejected that key",
+        "description": "The lamp {name} ({address}) rejected the key from your Dyson account. Sign in to Dyson again to fetch the current key, or enter the lamp key yourself.",
+        "menu_options": {
+          "dyson_sign_in": "Sign in to Dyson",
+          "manual_key": "Enter the lamp key myself"
+        }
+      },
+      "dyson_sign_in": {
+        "title": "Sign in to Dyson",
+        "description": "Your Dyson account email and password go only to Dyson and are not saved by Home Assistant. After setup the lamp works locally and does not need the cloud.\n\nDyson emails a one-time code to confirm the sign-in.",
+        "data": {
+          "email": "Email",
+          "password": "Dyson password",
+          "country": "Country"
+        },
+        "data_description": {
+          "email": "The email address of your MyDyson account.",
+          "password": "Sent to Dyson to sign in; never stored or logged.",
+          "country": "The country or region of your Dyson account."
+        }
+      },
+      "dyson_code": {
+        "title": "Enter the Dyson code",
+        "description": "Dyson emailed a one-time code to {email}. Enter it below to finish signing in.",
+        "data": {
+          "code": "One-time code",
+          "go_back": "Go back (correct the password or request a new code)"
+        },
+        "data_description": {
+          "code": "The code from the email Dyson just sent.",
+          "go_back": "Tick this and submit to return to the sign-in form. Submitting that form again sends a new code."
+        }
+      },
+      "confirm_cached": {
+        "title": "Your Dyson sign-in already covers this lamp",
+        "description": "Your recent Dyson sign-in already fetched the key for {name} ({address}). Select submit to connect to this lamp. Only one app or bridge can be connected to the lamp at a time."
+      },
+      "retry_connection": {
+        "title": "Lamp not reachable",
+        "description": "The lamp key from your Dyson account is kept, so there is no need to sign in again. Make sure {name} ({address}) is powered on and in range, and close the Dyson app or any bridge, then select submit to try again."
+      },
       "confirm": {
         "title": "Connect to {name}",
         "description": "Enter the lamp key and account ID for {name} ({address}).\n\nOnly one app or bridge can be connected to the lamp at a time: close the Dyson app and any Lightcycle bridge before continuing. The lamp is reachable through Bluetooth, including ESPHome Bluetooth proxies.\n\nThe key is checked with the lamp, which can take up to two minutes if it is wrong.",
@@ -32,7 +82,7 @@
           "account_id": "The Dyson account UUID that owns the lamp."
         }
       },
-      "reconfigure": {
+      "reconfigure_manual": {
         "title": "Change the lamp keys for {name}",
         "description": "Update the lamp key or account ID for {name} ({address}). Leave a field empty to keep the current value.\n\nOnly one app or bridge can be connected to the lamp at a time: close the Dyson app and any Lightcycle bridge while this runs.",
         "data": {
@@ -52,8 +102,14 @@
       "invalid_ltk": "The lamp key must be 32 hexadecimal characters.",
       "invalid_account": "The account ID must be a UUID, for example 00000000-0000-4000-8000-000000000001.",
       "invalid_auth": "The lamp rejected the lamp key or account ID.",
+      "invalid_sign_in": "Dyson did not accept the email, password or one-time code. Check them and try again; on the code step you can go back to correct the password or request a new code.",
+      "rate_limited": "Dyson is rate limiting sign-in. Try again in {retry_after} seconds.",
+      "rate_limited_unknown": "Dyson is rate limiting sign-in. Wait a while (at least an hour) before trying again.",
+      "lamp_not_on_account": "This lamp is not on that Dyson account. Add it in the MyDyson app first, or sign in with the account that owns it.",
+      "lamp_not_identified": "This lamp has not advertised its serial number yet, so it cannot be matched to your Dyson account. Bring it near a Bluetooth adapter and try again.",
+      "cloud_error": "Could not reach Dyson. Check the internet connection and try again.",
       "cannot_connect": "Could not connect to the lamp. Make sure it is powered on and in range, and that no other app or bridge is connected to it.",
-      "unknown": "Unexpected error while contacting the lamp."
+      "unknown": "Unexpected error while contacting the lamp or Dyson."
     },
     "abort": {
       "already_configured": "This lamp is already configured.",

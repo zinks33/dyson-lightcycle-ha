@@ -9,26 +9,43 @@ straight away.
 
 ## Before you start
 
-- **Lamp key and account ID.** The lamp only accepts its owner's key. This
-  integration does not log in to Dyson; get both with `lightcycle-bridge pair`,
-  which saves them as `ltk` and `accountId` in its config file.
-- **One connection at a time.** Close the MyDyson app and stop
-  `lightcycle-bridge` before adding a lamp.
-- **Connections.** Each lamp uses one of an ESPHome proxy's 3 connections all
-  the time.
+- Add the lamp to your account in the MyDyson app.
+- Close the MyDyson app. A lamp may accept only one connection at a time.
+- Each lamp keeps one Bluetooth connection open all the time. An ESPHome proxy
+  has 3 by default.
 
 ## Install
 
-1. `powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1` (needs the
-   Terminal & SSH app and a `homeassistant` SSH alias).
-2. Restart Home Assistant.
-3. **Settings > Devices & services**: the lamp appears under Discovered.
+With [HACS](https://hacs.xyz):
 
+1. Open **HACS > Custom repositories** and add
+   `https://github.com/zinks33/dyson-lightcycle-ha` as an **Integration**.
+2. Download **Dyson Lightcycle**, then restart Home Assistant.
+
+By hand: copy `custom_components/dyson_lightcycle` into Home Assistant's
+`/config/custom_components`, then restart.
+
+## Add a lamp
+
+1. Go to **Settings > Devices & services**. The lamp appears under Discovered,
+   named by its serial number. Select **Add**.
+2. Select **Sign in to Dyson** and enter your email, password and country.
+3. Enter the code Dyson emails you.
+4. Add your other lamps within an hour and they won't need another sign-in.
+
+Your email, password and code go only to Dyson and are never saved. Home
+Assistant stores the lamp's key and your account ID, and from then on the lamp
+works without the internet.
+
+If you already have the lamp's key and account ID, select **Enter the lamp key
+myself** instead.
 To remove it, delete the lamp in Home Assistant, then delete
 `/config/custom_components/dyson_lightcycle` and restart.
 
 ## Develop
 
+- `scripts\deploy.ps1` copies the integration to Home Assistant over SSH, using
+  the `homeassistant` alias. Restart Home Assistant afterwards.
 - `scripts\test.ps1 -Lane dev tests -q` runs the tests against a simulated lamp,
   in a container on the Raspberry Pi.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) covers the structure and

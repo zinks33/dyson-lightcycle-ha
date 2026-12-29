@@ -17,7 +17,7 @@ from custom_components.dyson_lightcycle.const import (
     CONF_NAME,
     DOMAIN,
 )
-from custom_components.dyson_lightcycle.lib import SessionTiming
+from custom_components.dyson_lightcycle.lib import LampConnectionError, SessionTiming
 from tests.mock_lamp import DEMO_ACCOUNT_ID, DEMO_LTK, MockLamp
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -69,6 +69,33 @@ class LampSwitch:
 
 
 @pytest.fixture
+async def fake_cloud(hass: Any, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Patch the single cloud factory in config_flow with FakeDysonCloud."""
+    from custom_components.dyson_lightcycle.config_flow import clear_cached_keys
+
+    from .cloud_fake import FakeCloudController, FakeDysonCloud
+
+    controller = FakeCloudController()
+
+    def _create_cloud(session: Any, country: str) -> FakeDysonCloud:
+        return FakeDysonCloud(controller, session, country)
+
+    monkeypatch.setattr(
+        "custom_components.dyson_lightcycle.config_flow.async_create_cloud",
+        _create_cloud,
+    )
+    yield controller
+    # Abort leftover flows (cancels their timers and closes cloud sessions)
+    # and drop cached keys with their expiry timers.
+    for flow in [
+        flow for flow in hass.config_entries.flow.async_progress() if flow["handler"] == DOMAIN
+    ]:
+        hass.config_entries.flow.async_abort(flow["flow_id"])
+    await hass.async_block_till_done()
+    clear_cached_keys(hass)
+
+
+@pytest.fixture
 def lamp_switch(monkeypatch: pytest.MonkeyPatch) -> LampSwitch:
     """Patch the BLE transport factory so every session talks to a MockLamp."""
     switch = LampSwitch()
@@ -88,6 +115,95 @@ def lamp_switch(monkeypatch: pytest.MonkeyPatch) -> LampSwitch:
 def lamp(lamp_switch: LampSwitch) -> MockLamp:
     """The first mock lamp."""
     return lamp_switch.lamp
+
+
+class GuardedLamp(MockLamp):
+    """MockLamp that allows only one link per lamp address across all sessions."""
+
+    def __init__(self, *, links: dict[str, Any], link_key: str, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._links = links
+        self._link_key = link_key
+
+    async def connect(self) -> None:
+        owner = self._links["owners"].get(self._link_key)
+        if owner is not None and owner is not self:
+            self._links["violations"].append(self._link_key)
+            raise LampConnectionError("mock: the lamp already has a connection")
+        await super().connect()
+        self._links["owners"][self._link_key] = self
+
+    async def disconnect(self) -> None:
+        if self._links["owners"].get(self._link_key) is self:
+            self._links["owners"][self._link_key] = None
+        await super().disconnect()
+
+    def simulate_disconnect(self) -> None:
+        if self._links["owners"].get(self._link_key) is self:
+            self._links["owners"][self._link_key] = None
+        super().simulate_disconnect()
+
+
+class HangingLamp(GuardedLamp):
+    """Lamp whose connect never finishes until cancelled."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.connect_started = asyncio.Event()
+        self.connect_cancelled = False
+        self.disconnects = 0
+
+    async def connect(self) -> None:
+        self.connect_started.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            self.connect_cancelled = True
+            raise
+
+    async def disconnect(self) -> None:
+        self.disconnects += 1
+        self._reset_link()
+
+
+class FlowLamps:
+    """Transport factory that builds a fresh MockLamp for every session."""
+
+    def __init__(self) -> None:
+        self.kwargs: dict[str, Any] = {}
+        # Extra MockLamp options per lamp address (for multi-lamp tests).
+        self.per_address: dict[str, dict[str, Any]] = {}
+        self.lamp_class: type[GuardedLamp] = GuardedLamp
+        self.lamps: list[MockLamp] = []
+        self.links: dict[str, Any] = {"owners": {}, "violations": []}
+
+    def __call__(self, hass: Any, address: str, name: str) -> MockLamp:
+        options = {**self.kwargs, **self.per_address.get(address.upper(), {})}
+        lamp = self.lamp_class(
+            name=LAMP_NAME,
+            latency_ms=0.0,
+            links=self.links,
+            link_key=address.upper(),
+            **options,
+        )
+        self.lamps.append(lamp)
+        return lamp
+
+    def owner(self, address: str = ADDRESS) -> MockLamp | None:
+        """Return the lamp currently linked for ``address``, if any."""
+        return self.links["owners"].get(address.upper())
+
+
+@pytest.fixture
+def flow_lamps(monkeypatch: pytest.MonkeyPatch) -> Any:
+    """Patch the transport factory used by the config flow and setup."""
+    factory = FlowLamps()
+    monkeypatch.setattr(
+        "custom_components.dyson_lightcycle.bleak_transport.async_create_transport",
+        factory,
+    )
+    yield factory
+    assert factory.links["violations"] == [], "two sessions were linked to the lamp at once"
 
 
 def make_entry(
@@ -116,6 +232,11 @@ async def setup_entry(hass: Any, entry: MockConfigEntry | None = None) -> MockCo
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+async def choose_manual_key(hass: Any, flow_id: str) -> dict[str, Any]:
+    """Pick the manual key entry option from a flow's menu."""
+    return await hass.config_entries.flow.async_configure(flow_id, {"next_step_id": "manual_key"})
 
 
 async def wait_until(

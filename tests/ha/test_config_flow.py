@@ -36,13 +36,16 @@ from custom_components.dyson_lightcycle.const import (
     DOMAIN,
     SERVICE_UUID,
 )
-from custom_components.dyson_lightcycle.lib import LampAuthError, LampConnectionError
-from tests.mock_lamp import DEMO_ACCOUNT_ID, DEMO_LTK, MockLamp
+from custom_components.dyson_lightcycle.lib import LampAuthError
+from tests.mock_lamp import DEMO_ACCOUNT_ID, DEMO_LTK
 
 from .conftest import (
     ADDRESS,
     LAMP_NAME,
     LIGHT_ENTITY,
+    FlowLamps,
+    HangingLamp,
+    choose_manual_key,
     make_entry,
     setup_entry,
     wait_for_state,
@@ -88,81 +91,6 @@ def make_service_info(
     )
 
 
-class GuardedLamp(MockLamp):
-    """MockLamp that allows only one link to the lamp across all sessions."""
-
-    def __init__(self, *, links: dict[str, Any], **kwargs: Any) -> None:
-        super().__init__(**kwargs)
-        self._links = links
-
-    async def connect(self) -> None:
-        owner = self._links["owner"]
-        if owner is not None and owner is not self:
-            self._links["violations"].append("second link attempted")
-            raise LampConnectionError("mock: the lamp already has a connection")
-        await super().connect()
-        self._links["owner"] = self
-
-    async def disconnect(self) -> None:
-        if self._links["owner"] is self:
-            self._links["owner"] = None
-        await super().disconnect()
-
-    def simulate_disconnect(self) -> None:
-        if self._links["owner"] is self:
-            self._links["owner"] = None
-        super().simulate_disconnect()
-
-
-class HangingLamp(GuardedLamp):
-    """Lamp whose connect never finishes until cancelled."""
-
-    def __init__(self, **kwargs: Any) -> None:
-        super().__init__(**kwargs)
-        self.connect_started = asyncio.Event()
-        self.connect_cancelled = False
-        self.disconnects = 0
-
-    async def connect(self) -> None:
-        self.connect_started.set()
-        try:
-            await asyncio.Event().wait()
-        except asyncio.CancelledError:
-            self.connect_cancelled = True
-            raise
-
-    async def disconnect(self) -> None:
-        self.disconnects += 1
-        self._reset_link()
-
-
-class FlowLamps:
-    """Transport factory that builds a fresh MockLamp for every session."""
-
-    def __init__(self) -> None:
-        self.kwargs: dict[str, Any] = {}
-        self.lamp_class: type[GuardedLamp] = GuardedLamp
-        self.lamps: list[MockLamp] = []
-        self.links: dict[str, Any] = {"owner": None, "violations": []}
-
-    def __call__(self, hass: Any, address: str, name: str) -> MockLamp:
-        lamp = self.lamp_class(name=LAMP_NAME, latency_ms=0.0, links=self.links, **self.kwargs)
-        self.lamps.append(lamp)
-        return lamp
-
-
-@pytest.fixture
-def flow_lamps(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Patch the transport factory used by the config flow and setup."""
-    factory = FlowLamps()
-    monkeypatch.setattr(
-        "custom_components.dyson_lightcycle.bleak_transport.async_create_transport",
-        factory,
-    )
-    yield factory
-    assert factory.links["violations"] == [], "two sessions were linked to the lamp at once"
-
-
 async def _init_bluetooth_flow(
     hass: HomeAssistant, info: BluetoothServiceInfoBleak | None = None
 ) -> dict[str, Any]:
@@ -193,17 +121,24 @@ async def test_bluetooth_discovery_creates_entry(
 ) -> None:
     """Bluetooth discovery asks for the keys and creates the entry."""
     result = await _init_bluetooth_flow(hass, make_service_info(address=ADDRESS.lower()))
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "confirm"
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "menu"
+    assert list(result["menu_options"]) == ["dyson_sign_in", "manual_key"]
     assert result["description_placeholders"] == {
         "name": LAMP_NAME,
         "address": ADDRESS,
     }
     flow_id = result["flow_id"]
 
+    result = await choose_manual_key(hass, flow_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "confirm"
+    assert result["description_placeholders"] == {
+        "name": LAMP_NAME,
+        "address": ADDRESS,
+    }
     # The form uses password text selectors for both secrets.
-    schema = result["data_schema"]
-    assert schema is not None
+    assert result["data_schema"] is not None
 
     result = await _submit_and_wait(
         hass,
@@ -262,7 +197,7 @@ async def test_bluetooth_discovery_in_progress_aborts(
 ) -> None:
     """A second discovery of the same lamp while a flow is open aborts."""
     first = await _init_bluetooth_flow(hass)
-    assert first["type"] is FlowResultType.FORM
+    assert first["type"] is FlowResultType.MENU
     second = await _init_bluetooth_flow(hass)
     assert second["type"] is FlowResultType.ABORT
     assert second["reason"] == "already_in_progress"
@@ -271,7 +206,7 @@ async def test_bluetooth_discovery_in_progress_aborts(
     hass.config_entries.flow.async_abort(first["flow_id"])
     await hass.async_block_till_done()
     third = await _init_bluetooth_flow(hass)
-    assert third["type"] is FlowResultType.FORM
+    assert third["type"] is FlowResultType.MENU
 
 
 async def test_bluetooth_discovery_ignores_other_devices(
@@ -294,6 +229,8 @@ async def test_confirm_rejects_malformed_keys(
     """Format errors are reported per field without touching Bluetooth."""
     result = await _init_bluetooth_flow(hass)
     flow_id = result["flow_id"]
+    result = await choose_manual_key(hass, flow_id)
+    assert result["step_id"] == "confirm"
 
     result = await hass.config_entries.flow.async_configure(
         flow_id, {CONF_LTK: "xyz", CONF_ACCOUNT_ID: "not-a-uuid"}
@@ -323,6 +260,8 @@ async def test_confirm_wrong_key_then_success(
     """A rejected key shows invalid_auth; the session is stopped; retry works."""
     result = await _init_bluetooth_flow(hass)
     flow_id = result["flow_id"]
+    result = await choose_manual_key(hass, flow_id)
+    assert result["step_id"] == "confirm"
 
     result = await _submit_and_wait(
         hass, flow_id, {CONF_LTK: NEW_LTK, CONF_ACCOUNT_ID: DEMO_ACCOUNT_ID}
@@ -357,6 +296,7 @@ async def test_confirm_wrong_account_shows_invalid_auth(
     """A wrong (but well-formed) account ID is rejected by the lamp."""
     result = await _init_bluetooth_flow(hass)
     flow_id = result["flow_id"]
+    await choose_manual_key(hass, flow_id)
     result = await _submit_and_wait(
         hass, flow_id, {CONF_LTK: DEMO_LTK, CONF_ACCOUNT_ID: NEW_ACCOUNT}
     )
@@ -378,6 +318,7 @@ async def test_confirm_cannot_connect(
 
     result = await _init_bluetooth_flow(hass)
     flow_id = result["flow_id"]
+    await choose_manual_key(hass, flow_id)
     result = await _submit_and_wait(
         hass, flow_id, {CONF_LTK: DEMO_LTK, CONF_ACCOUNT_ID: DEMO_ACCOUNT_ID}
     )
@@ -402,6 +343,7 @@ async def test_closing_dialog_stops_temporary_session(
     flow_lamps.lamp_class = HangingLamp
     result = await _init_bluetooth_flow(hass)
     flow_id = result["flow_id"]
+    assert (await choose_manual_key(hass, flow_id))["step_id"] == "confirm"
 
     result = await hass.config_entries.flow.async_configure(
         flow_id, {CONF_LTK: DEMO_LTK, CONF_ACCOUNT_ID: DEMO_ACCOUNT_ID}
@@ -484,12 +426,15 @@ async def test_user_flow_picks_lamp_and_creates_entry(
     with pytest.raises(InvalidData):
         await hass.config_entries.flow.async_configure(flow_id, {CONF_ADDRESS: OTHER_ADDRESS})
     result = await hass.config_entries.flow.async_configure(flow_id, {CONF_ADDRESS: ADDRESS})
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "confirm"
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "menu"
     assert result["description_placeholders"] == {
         "name": LAMP_NAME,
         "address": ADDRESS,
     }
+    result = await choose_manual_key(hass, flow_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "confirm"
 
     result = await _submit_and_wait(
         hass, flow_id, {CONF_LTK: DEMO_LTK, CONF_ACCOUNT_ID: DEMO_ACCOUNT_ID}
@@ -522,8 +467,9 @@ async def test_bluetooth_advertisement_starts_flow(
     assert len(flows) == 1
     flow = flows[0]
     assert flow["context"]["source"] == SOURCE_BLUETOOTH
-    assert flow["step_id"] == "confirm"
+    assert flow["step_id"] == "menu"
     flow_id = flow["flow_id"]
+    assert (await choose_manual_key(hass, flow_id))["step_id"] == "confirm"
 
     result = await _submit_and_wait(
         hass, flow_id, {CONF_LTK: DEMO_LTK, CONF_ACCOUNT_ID: DEMO_ACCOUNT_ID}
@@ -562,8 +508,11 @@ async def test_reauth_flow_updates_keys_and_reloads(
     await wait_until(lambda: isinstance(old_session.last_error, LampAuthError), timeout=10.0)
     await wait_until(lambda: len(_reauth_flows()) == 1, timeout=5.0)
     flow = _reauth_flows()[0]
-    assert flow["step_id"] == "reauth_confirm"
+    assert flow["step_id"] == "menu"
     flow_id = flow["flow_id"]
+    result = await choose_manual_key(hass, flow_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
 
     # Old key is rejected. The entry's session is paused meanwhile and resumed
     # afterwards; being rejected again it does not reopen the flow.
@@ -616,16 +565,19 @@ async def test_reconfigure_flow_updates_keys(
         DOMAIN,
         context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
     )
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "reconfigure"
+    assert result["type"] is FlowResultType.MENU
+    assert result["step_id"] == "menu"
     flow_id = result["flow_id"]
+    result = await choose_manual_key(hass, flow_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reconfigure_manual"
 
     # Malformed values are rejected before connecting.
     result = await hass.config_entries.flow.async_configure(
         flow_id, {CONF_LTK: "nope", CONF_ACCOUNT_ID: "also-nope"}
     )
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "reconfigure"
+    assert result["step_id"] == "reconfigure_manual"
     assert result["errors"] == {
         CONF_LTK: "invalid_ltk",
         CONF_ACCOUNT_ID: "invalid_account",
@@ -655,6 +607,7 @@ async def test_reconfigure_flow_updates_keys(
         context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
     )
     flow_id = result["flow_id"]
+    await choose_manual_key(hass, flow_id)
     result = await _submit_and_wait(hass, flow_id, {CONF_LTK: "", CONF_ACCOUNT_ID: NEW_ACCOUNT})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
@@ -669,6 +622,7 @@ async def test_reconfigure_flow_updates_keys(
         context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
     )
     flow_id = result["flow_id"]
+    await choose_manual_key(hass, flow_id)
     result = await _submit_and_wait(hass, flow_id, {CONF_LTK: "", CONF_ACCOUNT_ID: ""})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reconfigure_successful"
@@ -693,9 +647,10 @@ async def test_reconfigure_wrong_key_shows_invalid_auth(
         context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
     )
     flow_id = result["flow_id"]
+    assert (await choose_manual_key(hass, flow_id))["step_id"] == "reconfigure_manual"
     result = await _submit_and_wait(hass, flow_id, {CONF_LTK: DEMO_LTK, CONF_ACCOUNT_ID: ""})
     assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "reconfigure"
+    assert result["step_id"] == "reconfigure_manual"
     assert result["errors"] == {"base": "invalid_auth"}
     assert entry.data[CONF_LTK] == DEMO_LTK
     assert entry.data[CONF_ACCOUNT_ID] == DEMO_ACCOUNT_ID
@@ -706,7 +661,7 @@ async def test_reconfigure_wrong_key_shows_invalid_auth(
         lambda: entry.runtime_data.session.connected and old_lamp.is_connected,
         timeout=5.0,
     )
-    assert flow_lamps.links["owner"] is old_lamp
+    assert flow_lamps.owner() is old_lamp
 
 
 async def test_flow_progress_timeout_uses_long_constant() -> None:
@@ -737,6 +692,8 @@ async def test_reauth_pauses_entry_session_and_resumes_on_failure(
     await wait_until(lambda: isinstance(old_session.last_error, LampAuthError), timeout=10.0)
     await wait_until(lambda: len(_reauth_flows()) == 1, timeout=5.0)
     flow_id = _reauth_flows()[0]["flow_id"]
+    assert _reauth_flows()[0]["step_id"] == "menu"
+    assert (await choose_manual_key(hass, flow_id))["step_id"] == "reauth_confirm"
     attempts_before = old_lamp.connect_count
 
     with caplog.at_level(logging.INFO, logger="custom_components.dyson_lightcycle"):
@@ -768,17 +725,19 @@ async def test_reauth_pauses_entry_session_and_resumes_on_failure(
     assert entry.state is ConfigEntryState.LOADED
 
 
-async def test_reauth_success_leaves_session_stopped_for_reload(
+async def test_reauth_success_resumes_session_then_reload_stops_it(
     hass: HomeAssistant,
     enable_custom_integrations: None,
     flow_lamps: FlowLamps,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """On success the old session stays stopped; the reload starts the new one."""
+    """On success the old session is resumed; the reload then stops it."""
+    # The old lamp is unreachable, so the old session is only retrying (and
+    # never connects) when it gets resumed.
+    flow_lamps.kwargs = {"fail_connects": 10**6}
     entry = await setup_entry(hass)
-    await wait_for_state(hass, LIGHT_ENTITY, "off")
+    await hass.async_block_till_done()
     old_session = entry.runtime_data.session
-    old_lamp = flow_lamps.lamps[0]
     starts: list[bool] = []
     real_start = old_session.start
 
@@ -794,24 +753,33 @@ async def test_reauth_success_leaves_session_stopped_for_reload(
         context={"source": SOURCE_REAUTH, "entry_id": entry.entry_id},
     )
     flow_id = result["flow_id"]
-    result = await _submit_and_wait(
-        hass, flow_id, {CONF_LTK: NEW_LTK, CONF_ACCOUNT_ID: DEMO_ACCOUNT_ID}
+    assert (await choose_manual_key(hass, flow_id))["step_id"] == "reauth_confirm"
+    result = await hass.config_entries.flow.async_configure(
+        flow_id, {CONF_LTK: NEW_LTK, CONF_ACCOUNT_ID: DEMO_ACCOUNT_ID}
     )
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    await hass.async_block_till_done()
+
+    # Validation succeeded: the old session was resumed after the temporary
+    # session stopped, even before the result was used.
+    assert starts == [True]
+    assert old_session._task is not None and not old_session._task.done()
+
+    # Consuming the result updates the entry; the reload stops the resumed
+    # session and starts a fresh one with the new key.
+    result = await hass.config_entries.flow.async_configure(flow_id)
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
-    # The old session was never restarted; it stays stopped for the reload.
-    assert starts == []
-    assert not old_session.connected
-    assert not old_lamp.is_connected
     assert entry.data[CONF_LTK] == NEW_LTK
-
     await hass.async_block_till_done()
     assert entry.state is ConfigEntryState.LOADED
     assert entry.runtime_data.session is not old_session
+    await wait_until(lambda: entry.runtime_data.session.connected)
     await wait_for_state(hass, LIGHT_ENTITY, "off")
-    assert starts == []
+    await wait_until(lambda: not old_session.connected)
+    assert starts == [True]
     assert flow_lamps.lamps[-1].is_connected
-    assert flow_lamps.links["owner"] is flow_lamps.lamps[-1]
+    assert flow_lamps.owner() is flow_lamps.lamps[-1]
 
 
 async def test_dialog_closed_during_validation_resumes_entry_session(
@@ -835,6 +803,7 @@ async def test_dialog_closed_during_validation_resumes_entry_session(
         context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
     )
     flow_id = result["flow_id"]
+    assert (await choose_manual_key(hass, flow_id))["step_id"] == "reconfigure_manual"
     with caplog.at_level(logging.INFO, logger="custom_components.dyson_lightcycle"):
         caplog.clear()
         result = await hass.config_entries.flow.async_configure(
@@ -847,7 +816,7 @@ async def test_dialog_closed_during_validation_resumes_entry_session(
         await asyncio.wait_for(hanging.connect_started.wait(), 5)
         # The entry's session was stopped before the temporary one connected.
         await wait_until(lambda: not old_session.connected and not old_lamp.is_connected)
-        assert flow_lamps.links["owner"] is None
+        assert flow_lamps.owner() is None
 
         hass.config_entries.flow.async_abort(flow_id)
         await hass.async_block_till_done()
@@ -855,7 +824,7 @@ async def test_dialog_closed_during_validation_resumes_entry_session(
         await wait_until(lambda: old_session.connected and old_lamp.is_connected, timeout=5.0)
         await wait_for_state(hass, LIGHT_ENTITY, "off")
 
-    assert flow_lamps.links["owner"] is old_lamp
+    assert flow_lamps.owner() is old_lamp
     messages = [
         record.getMessage()
         for record in caplog.records
@@ -865,40 +834,43 @@ async def test_dialog_closed_during_validation_resumes_entry_session(
     assert entry.data[CONF_ACCOUNT_ID] == DEMO_ACCOUNT_ID
 
 
-async def test_dialog_closed_between_success_and_finish_resumes_entry_session(
+async def test_dialog_closed_between_success_and_finish_keeps_lamp_online(
     hass: HomeAssistant,
     enable_custom_integrations: None,
     flow_lamps: FlowLamps,
 ) -> None:
-    """Closing the dialog after a successful check restores the session too."""
+    """A successful check nobody collects leaves the lamp online; closing keeps it."""
     entry = await setup_entry(hass)
     await wait_for_state(hass, LIGHT_ENTITY, "off")
     old_session = entry.runtime_data.session
     old_lamp = flow_lamps.lamps[0]
 
-    flow_lamps.kwargs = {"ltk": NEW_LTK, "account_id": DEMO_ACCOUNT_ID}
     result = await hass.config_entries.flow.async_init(
         DOMAIN,
-        context={"source": SOURCE_REAUTH, "entry_id": entry.entry_id},
+        context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
     )
     flow_id = result["flow_id"]
+    assert (await choose_manual_key(hass, flow_id))["step_id"] == "reconfigure_manual"
     result = await hass.config_entries.flow.async_configure(
-        flow_id, {CONF_LTK: NEW_LTK, CONF_ACCOUNT_ID: DEMO_ACCOUNT_ID}
+        flow_id, {CONF_LTK: DEMO_LTK, CONF_ACCOUNT_ID: DEMO_ACCOUNT_ID}
     )
     assert result["type"] is FlowResultType.SHOW_PROGRESS
     await hass.async_block_till_done()
-    # Validation succeeded, but the flow result was not consumed yet: the
-    # entry's session is still stopped.
-    assert not old_session.connected
-    assert not old_lamp.is_connected
-    assert entry.data[CONF_LTK] == DEMO_LTK
 
-    # The user closes the dialog before the entry gets updated.
-    hass.config_entries.flow.async_abort(flow_id)
-    await hass.async_block_till_done()
+    # Validation succeeded but the flow result was not consumed: the entry's
+    # own session was resumed and the lamp is online.
     await wait_until(lambda: old_session.connected and old_lamp.is_connected, timeout=5.0)
     await wait_for_state(hass, LIGHT_ENTITY, "off")
-    assert flow_lamps.links["owner"] is old_lamp
+    assert entry.data[CONF_LTK] == DEMO_LTK
+
+    # The user closes the dialog before the entry gets updated: the result is
+    # dropped, the entry is untouched and the lamp stays online.
+    hass.config_entries.flow.async_abort(flow_id)
+    await hass.async_block_till_done()
+    assert old_session.connected
+    assert old_lamp.is_connected
+    await wait_for_state(hass, LIGHT_ENTITY, "off")
+    assert flow_lamps.owner() is old_lamp
     assert entry.data[CONF_LTK] == DEMO_LTK
     assert entry.state is ConfigEntryState.LOADED
     assert entry.runtime_data.session is old_session

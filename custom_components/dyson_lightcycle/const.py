@@ -22,6 +22,20 @@ SERVICE_UUID: Final = "2dd10010-1c37-452d-8979-d1b4a787d0a4"
 CONF_LTK: Final = "ltk"
 CONF_ACCOUNT_ID: Final = "account_id"
 CONF_NAME: Final = "name"
+CONF_EMAIL: Final = "email"
+CONF_PASSWORD: Final = "password"
+CONF_COUNTRY: Final = "country"
+CONF_CODE: Final = "code"
+CONF_GO_BACK: Final = "go_back"
+
+DEFAULT_COUNTRY: Final = "GB"
+
+# How long keys of the account's other lamps stay usable after a sign-in.
+CACHED_KEY_TTL: Final = 3600
+
+# An abandoned sign-in flow (continued, never deleted, by the frontend) keeps
+# its secrets at most this long.
+SIGN_IN_SECRET_TIMEOUT: Final = 15 * 60
 
 # How long the config flow waits for a temporary session to connect and
 # authenticate. Through an ESPHome Bluetooth proxy a genuinely wrong key only

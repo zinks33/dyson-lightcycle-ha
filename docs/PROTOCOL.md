@@ -1,11 +1,11 @@
 # Dyson Lightcycle Morph BLE protocol (as implemented)
 
-This is the subset of the Dyson BLE light protocol that `lightcycle-bridge`
+This is the subset of the Dyson BLE light protocol that this integration
 speaks, written down so the code can be read and verified. The protocol is not
 published by Dyson; it was reverse-engineered by others (see [Credits](#credits)).
-Everything below is implemented in `src/dyson/` and covered by the tests in
-`test/`, except for two GATT characteristics that are documented for reference
-only: `2dd11000` (`CHAR_BRIGHTNESS_PCT`) is never read or written by the bridge,
+Everything below is implemented in `custom_components/dyson_lightcycle/lib/`
+and covered by the tests in `tests/lib/`, except for two GATT characteristics that are documented for reference
+only: `2dd11000` (`CHAR_BRIGHTNESS_PCT`) is never read or written by the integration,
 and `2dd11008` has no constant in the code.
 
 Target devices: Lightcycle Morph (CD06 desk lamp) and the closely related
@@ -86,9 +86,9 @@ HKDF-SHA256 with an empty salt and `info = "USER_AUTH_AES\0\0\0"`, truncated to
 
 with unpadded CBC and encrypt-then-MAC order. The year-of-birth setting in the
 lamp uses the same construction with `info = "SENSITIVE_STATE\0"` (not used by
-this bridge).
+this integration).
 
-`test/crypto.test.ts` pins HKDF against RFC 5869 vectors, the derived keys
+`tests/lib/test_crypto.py` pins HKDF against RFC 5869 vectors, the derived keys
 against fixed values, and `seal` against a fixed vector.
 
 ### Obtaining the LTK
@@ -96,9 +96,8 @@ against fixed values, and `seal` against a fixed vector.
 `GET /v1/lec/<serial>/ltk` on `https://appapi.cp.dyson.com` (`.cn` for China)
 with a normal account bearer token plus the header
 `X-Dyson-ApiAuthCode: 80541406` returns
-`{ "ltk": "<32 hex>" }`. `lightcycle-bridge pair` performs the email + one-time
-code login, fetches the LTK, and stores it with the account GUID in the config
-file. The lamp must already be registered in the MyDyson app; fresh pairing
+`{ "ltk": "<32 hex>" }`. `lib/cloud.py` performs the email + one-time code
+login and fetches the LTK; Home Assistant stores it with the account GUID. The lamp must already be registered in the MyDyson app; fresh pairing
 with the lamp's Flash button is not implemented.
 
 ## 4. Attribute channel (`2dd10021`)
@@ -135,7 +134,7 @@ daylight report (on):   80 97 13 20 01 00 01
 write ack:              80 94 13 20 00
 ```
 
-Attributes used by the bridge:
+Attributes used by the integration:
 
 | Attribute | Value | Meaning |
 | --- | --- | --- |
@@ -173,11 +172,11 @@ Field notes from hardware measurements (by the projects credited below):
 
 - **Writes must be spaced.** Back-to-back writes on the state characteristics
   are silently dropped (one measurement: colour temperature landed in 1 of 8
-  trials unspaced versus 8 of 8 at 100 ms spacing). The bridge serialises
+  trials unspaced versus 8 of 8 at 100 ms spacing). The integration serialises
   control writes and keeps at least 150 ms between the starts of two writes;
   newer values for the same characteristic replace queued ones.
 - **Brightness ramps and drifts.** Ask for 100 % and the lamp may settle lower;
-  auto brightness trims output to hold the room level. The bridge therefore
+  auto brightness trims output to hold the room level. The integration therefore
   does not read back and "correct" brightness or colour temperature after a
   write; it follows the lamp's notifications instead.
 - **Motion is not `2dd11008`.** That characteristic is constant on these lamps.
