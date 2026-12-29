@@ -10,7 +10,7 @@
       },
       "confirm": {
         "title": "Connect to {name}",
-        "description": "Enter the lamp key and account ID for {name} ({address}).\n\nOnly one app or bridge can be connected to the lamp at a time: close the Dyson app and any Lightcycle bridge before continuing. The lamp is reachable through Bluetooth, including ESPHome Bluetooth proxies.\n\nThe key is sent to the lamp to check it, so this can take up to two minutes while the lamp rejects a wrong key.",
+        "description": "Enter the lamp key and account ID for {name} ({address}).\n\nOnly one app or bridge can be connected to the lamp at a time: close the Dyson app and any Lightcycle bridge before continuing. The lamp is reachable through Bluetooth, including ESPHome Bluetooth proxies.\n\nThe key is checked with the lamp, which can take up to two minutes if it is wrong.",
         "data": {
           "ltk": "Lamp key",
           "account_id": "Account ID"
