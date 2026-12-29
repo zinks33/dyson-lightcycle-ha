@@ -48,6 +48,11 @@ class DysonLightcycleLight(DysonLightcycleEntity, LightEntity):
     """The lamp itself: power, brightness and colour temperature."""
 
     _attr_name = None
+    # Home Assistant's light dialog shows this element from www/more-info.js.
+    _attr_extra_state_attributes: ClassVar[dict[str, Any]] = {
+        "custom_ui_more_info": "dyson-lightcycle-more-info"
+    }
+    _unrecorded_attributes = frozenset({"custom_ui_more_info"})
     _attr_supported_color_modes: ClassVar[set[ColorMode]] = {ColorMode.COLOR_TEMP}
     _attr_color_mode = ColorMode.COLOR_TEMP
     _attr_min_color_temp_kelvin = MIN_KELVIN

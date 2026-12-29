@@ -8,5 +8,5 @@ RUN uv pip install --system --no-cache -r /tmp/requirements_test.txt
 # Home Assistant installs component requirements at run time; bake in the ones
 # the bluetooth component tree needs.
 COPY scripts/component_requirements.py /tmp/component_requirements.py
-RUN python /tmp/component_requirements.py bluetooth bluetooth_adapters > /tmp/component_requirements.txt \
+RUN python /tmp/component_requirements.py bluetooth bluetooth_adapters frontend > /tmp/component_requirements.txt \
     && uv pip install --system --no-cache -r /tmp/component_requirements.txt

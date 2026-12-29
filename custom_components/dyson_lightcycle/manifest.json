@@ -10,11 +10,11 @@
   "codeowners": ["@zinks33"],
   "config_flow": true,
   "connectivity": ["bluetooth"],
-  "dependencies": ["bluetooth_adapters"],
+  "dependencies": ["bluetooth_adapters", "frontend", "http"],
   "documentation": "https://github.com/zinks33/dyson-lightcycle-ha",
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/zinks33/dyson-lightcycle-ha/issues",
   "requirements": [],
-  "version": "0.2.1"
+  "version": "0.3.0"
 }

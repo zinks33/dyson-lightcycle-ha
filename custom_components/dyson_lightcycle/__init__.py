@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from pathlib import Path
 
+from homeassistant.components.frontend import add_extra_js_url, remove_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntry
 from homeassistant.const import CONF_ADDRESS, EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from . import bleak_transport, const
 from .const import (
@@ -26,6 +32,11 @@ from .lib import (
 
 _LOGGER = logging.getLogger(__name__)
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+STATIC_URL = f"/{DOMAIN}"
+STATIC_DIR = Path(__file__).parent / "www"
+
 
 @dataclass
 class DysonLightcycleRuntime:
@@ -37,6 +48,20 @@ class DysonLightcycleRuntime:
 
 
 type DysonLightcycleConfigEntry = ConfigEntry[DysonLightcycleRuntime]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Serve the script that adds the lamp's switches to the light dialog."""
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(STATIC_URL, str(STATIC_DIR), True)]
+    )
+    return True
+
+
+async def _async_script_url(hass: HomeAssistant) -> str:
+    # The version makes browsers load the new file after an update.
+    integration = await async_get_integration(hass, DOMAIN)
+    return f"{STATIC_URL}/more-info.js?v={integration.version}"
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DysonLightcycleConfigEntry) -> None:
@@ -74,6 +99,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: DysonLightcycleConfigEnt
     )
     entry.async_on_unload(session.add_listener(monitor.handle_update))
 
+    add_extra_js_url(hass, await _async_script_url(hass))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # Start connecting only after setup succeeded: a failed setup leaves
@@ -171,3 +197,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: DysonLightcycleConfigEn
     await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
     entry.runtime_data.monitor.stop()
     await entry.runtime_data.session.stop()
+    if not hass.config_entries.async_loaded_entries(DOMAIN):
+        remove_extra_js_url(hass, await _async_script_url(hass))

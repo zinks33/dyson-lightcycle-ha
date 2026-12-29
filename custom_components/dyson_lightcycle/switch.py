@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, override
 
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -33,6 +34,9 @@ async def async_setup_entry(
 
 class DysonLightcycleSwitch(DysonLightcycleEntity, SwitchEntity):
     """One of the lamp's latching mode buttons."""
+
+    # A setting of the lamp: keeps it out of automatic dashboards.
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(
         self, entry: DysonLightcycleConfigEntry, description: SwitchEntityDescription

@@ -18,6 +18,9 @@ with no internet needed.
 | Auto brightness switch | The lamp adjusts itself to the light in the room |
 | Movement switch | The lamp's motion setting |
 
+Select the lamp to open its controls. Both switches are there too, below the
+brightness slider and colour presets.
+
 Changes you make with the lamp's own buttons show up in Home Assistant too.
 
 ## Supported lamps
@@ -100,6 +103,9 @@ app, and move it closer to the Bluetooth adapter.
 **The lamp keeps becoming unavailable.** This usually means a weak Bluetooth
 signal. Move the lamp or the adapter closer, and keep the adapter away from USB 3
 devices and metal. The lamp reconnects by itself.
+
+**The lamp's controls are blank after an update.** Refresh the page, or close and
+reopen the Home Assistant app.
 
 **Dyson is rate limiting sign-in.** Wait before you try again. More attempts can
 make the wait longer.
